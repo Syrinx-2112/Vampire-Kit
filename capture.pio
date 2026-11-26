@@ -1,0 +1,23 @@
+; Vampire — capture logique 4 voies (GP2..GP5), 1 instruction = 1 cycle PIO.
+; Autopush a 32 bits : chaque mot contient 8 echantillons de 4 bits,
+; le plus ancien dans le quartet de poids faible.
+
+.program capture
+.wrap_target
+    in pins, 4
+.wrap
+
+% c-sdk {
+static inline void capture_program_init(PIO pio, uint sm, uint offset, uint pin_base) {
+    pio_sm_config c = capture_program_get_default_config(offset);
+    sm_config_set_in_pins(&c, pin_base);
+    sm_config_set_in_shift(&c, true, true, 32);      // decalage a droite, autopush, 32 bits
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_RX);   // FIFO RX de 8 mots
+    for (uint i = 0; i < 4; i++) {
+        pio_gpio_init(pio, pin_base + i);
+        gpio_disable_pulls(pin_base + i);            // pas de pull interne sur une sonde
+    }
+    pio_sm_set_consecutive_pindirs(pio, sm, pin_base, 4, false);
+    pio_sm_init(pio, sm, offset, &c);
+}
+%}
